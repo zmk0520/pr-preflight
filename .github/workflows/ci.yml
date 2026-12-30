@@ -44,7 +44,7 @@ jobs:
         if: runner.os != 'Windows'
         run: bash -n scripts/install.sh
 
-      - name: Validate install.ps1 syntax and dry-run
+      - name: Validate install.ps1 syntax and end-to-end project install
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -59,3 +59,15 @@ jobs:
             exit 1
           }
           .\scripts\install.ps1 -Agent codex,antigravity -DryRun
+          .\scripts\install.ps1 -Agent "codex,antigravity" -DryRun
+          $tmpProj = Join-Path ([System.IO.Path]::GetTempPath()) ("pr-ps1-test-" + [guid]::NewGuid().ToString("N"))
+          New-Item -ItemType Directory -Path $tmpProj -Force | Out-Null
+          try {
+            .\scripts\install.ps1 -Scope project -ProjectDir $tmpProj -Agent codex,antigravity
+            if (-not (Test-Path (Join-Path $tmpProj ".codex\skills\pr-preflight\LICENSE"))) { throw "missing codex LICENSE" }
+            if (-not (Test-Path (Join-Path $tmpProj ".agents\skills\pr-preflight\SKILL.md"))) { throw "missing antigravity SKILL.md" }
+            .\scripts\install.ps1 -Scope project -ProjectDir $tmpProj -Uninstall
+            if (Test-Path (Join-Path $tmpProj ".codex\skills\pr-preflight")) { throw "codex uninstall failed" }
+          } finally {
+            Remove-Item -LiteralPath $tmpProj -Recurse -Force -ErrorAction SilentlyContinue
+          }

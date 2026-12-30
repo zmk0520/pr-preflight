@@ -8,7 +8,7 @@
 [CmdletBinding()]
 param(
     [Alias('a')]
-    [string]$Agent = 'auto',
+    [string[]]$Agent = @('auto'),
 
     [Alias('s')]
     [ValidateSet('global', 'project')]
@@ -276,22 +276,24 @@ $resolvedAgents = New-Object System.Collections.Generic.List[string]
 if ($Uninstall -and -not $AgentExplicit) {
     foreach ($a in $AllAgents) { $resolvedAgents.Add($a) }
 } else {
-    foreach ($rawItem in ($Agent -split ',')) {
-        if ([string]::IsNullOrWhiteSpace($rawItem)) { continue }
-        $norm = Normalize-AgentName $rawItem
-        if ($norm -eq 'all') {
-            foreach ($a in $AllAgents) {
-                if (-not $resolvedAgents.Contains($a)) { $resolvedAgents.Add($a) }
-            }
-        } elseif ($norm -eq 'auto') {
-            if (-not $resolvedAgents.Contains('universal')) { $resolvedAgents.Add('universal') }
-            if ($Scope -eq 'global') {
-                foreach ($d in (Detect-InstalledAgents)) {
-                    if (-not $resolvedAgents.Contains($d)) { $resolvedAgents.Add($d) }
+    foreach ($entry in $Agent) {
+        foreach ($rawItem in ($entry -split ',')) {
+            if ([string]::IsNullOrWhiteSpace($rawItem)) { continue }
+            $norm = Normalize-AgentName $rawItem
+            if ($norm -eq 'all') {
+                foreach ($a in $AllAgents) {
+                    if (-not $resolvedAgents.Contains($a)) { $resolvedAgents.Add($a) }
                 }
+            } elseif ($norm -eq 'auto') {
+                if (-not $resolvedAgents.Contains('universal')) { $resolvedAgents.Add('universal') }
+                if ($Scope -eq 'global') {
+                    foreach ($d in (Detect-InstalledAgents)) {
+                        if (-not $resolvedAgents.Contains($d)) { $resolvedAgents.Add($d) }
+                    }
+                }
+            } else {
+                if (-not $resolvedAgents.Contains($norm)) { $resolvedAgents.Add($norm) }
             }
-        } else {
-            if (-not $resolvedAgents.Contains($norm)) { $resolvedAgents.Add($norm) }
         }
     }
 }
