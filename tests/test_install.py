@@ -157,6 +157,39 @@ class InstallScriptTests(unittest.TestCase):
             self.assertNotEqual(proc.returncode, 0)
             self.assertTrue(marker.is_file())
 
+    def test_remote_clone_via_piped_stdin(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="pr-install-remote-") as tmp:
+            home = Path(tmp) / "home"
+            remote_repo = Path(tmp) / "remote-repo"
+            home.mkdir()
+            remote_repo.mkdir()
+            subprocess.run(["git", "init", "-b", "main"], cwd=remote_repo, check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.name", "Test"], cwd=remote_repo, check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.email", "t@example.com"], cwd=remote_repo, check=True, capture_output=True)
+            for rel in ("SKILL.md", "LICENSE", "README.md"):
+                shutil.copy2(REPO_ROOT / rel, remote_repo / rel)
+            (remote_repo / "scripts").mkdir()
+            shutil.copy2(REPO_ROOT / "scripts" / "preflight.py", remote_repo / "scripts" / "preflight.py")
+            (remote_repo / "agents").mkdir()
+            shutil.copy2(REPO_ROOT / "agents" / "openai.yaml", remote_repo / "agents" / "openai.yaml")
+            subprocess.run(["git", "add", "."], cwd=remote_repo, check=True, capture_output=True)
+            subprocess.run(["git", "commit", "-m", "init"], cwd=remote_repo, check=True, capture_output=True)
+
+            env = os.environ.copy()
+            env["HOME"] = str(home)
+            script_text = INSTALL_SH.read_text(encoding="utf-8")
+            proc = subprocess.run(
+                ["bash", "-s", "--", "--repo", str(remote_repo), "--ref", "main", "--agent", "codex,antigravity"],
+                input=script_text,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
+            self.assertTrue((home / ".codex" / "skills" / "pr-preflight" / "SKILL.md").is_file())
+            self.assertTrue((home / ".gemini" / "config" / "skills" / "pr-preflight").is_symlink())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -27,6 +27,7 @@ DRY_RUN=0
 LIST_ONLY=0
 NO_VERIFY=0
 TMP_CLONE_DIR=""
+RESOLVED_SRC_DIR=""
 
 cleanup() {
   if [ -n "${TMP_CLONE_DIR:-}" ] && [ -d "$TMP_CLONE_DIR" ]; then
@@ -204,11 +205,12 @@ resolve_project_dir() {
 }
 
 resolve_source_dir() {
+  RESOLVED_SRC_DIR=""
   if [ -n "$SOURCE_DIR" ]; then
     local abs_src
     abs_src="$(cd "$SOURCE_DIR" 2>/dev/null && pwd -P)" || die "指定的本地源目录不存在: $SOURCE_DIR"
     validate_source_dir "$abs_src" || die "源目录缺少 SKILL.md、LICENSE 或 scripts/preflight.py: $abs_src"
-    printf '%s' "$abs_src"
+    RESOLVED_SRC_DIR="$abs_src"
     return 0
   fi
 
@@ -217,7 +219,7 @@ resolve_source_dir() {
     script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
     repo_dir="$(cd "$script_dir/.." && pwd -P)"
     if validate_source_dir "$repo_dir"; then
-      printf '%s' "$repo_dir"
+      RESOLVED_SRC_DIR="$repo_dir"
       return 0
     fi
   fi
@@ -234,7 +236,7 @@ resolve_source_dir() {
     git -C "$TMP_CLONE_DIR/repo" checkout -q FETCH_HEAD
   fi
   validate_source_dir "$TMP_CLONE_DIR/repo" || die "拉取的仓库缺少必要文件 (SKILL.md / LICENSE / scripts/preflight.py)。"
-  printf '%s' "$TMP_CLONE_DIR/repo"
+  RESOLVED_SRC_DIR="$TMP_CLONE_DIR/repo"
 }
 
 copy_skill_payload() {
@@ -568,7 +570,8 @@ main() {
 
   local src=""
   if [ "$DRY_RUN" -eq 0 ]; then
-    src="$(resolve_source_dir)"
+    resolve_source_dir
+    src="$RESOLVED_SRC_DIR"
   fi
 
   local canonical_path="${unique_paths[0]}"
