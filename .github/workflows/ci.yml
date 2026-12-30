@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Check license and skill metadata
+        shell: python
+        run: |
+          from pathlib import Path
+          lic = Path("LICENSE").read_text(encoding="utf-8")
+          assert "MITNC-1.1" in lic, "LICENSE must specify MITNC-1.1"
+          skill = Path("SKILL.md").read_text(encoding="utf-8")
+          assert "name: pr-preflight" in skill, "SKILL.md frontmatter missing name"
+
+      - name: Verify preflight CLI help
+        run: python -I scripts/preflight.py --help
+
+      - name: Run unit and installer tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Validate install.sh syntax
+        if: runner.os != 'Windows'
+        run: bash -n scripts/install.sh
+
+      - name: Validate install.ps1 syntax and dry-run
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Resolve-Path "scripts/install.ps1"),
+            [ref]$null,
+            [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_.Message }
+            exit 1
+          }
+          .\scripts\install.ps1 -Agent codex,antigravity -DryRun
