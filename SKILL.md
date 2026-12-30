@@ -11,10 +11,11 @@ description: 为「算力下乡」和其他开源贡献执行本地 PR 预检。
 
 将本文件所在目录记作 S，使用其绝对路径，切勿运行目标仓库内的同名工具。需要 Python 3.9+ 和 Git。先确认当前目录属于目标仓库。读取适用的 AGENTS.md 和用户给出的目标分支。优先使用明确的 PR base，其次是已知上游默认分支。Fork 的 origin 未必是上游。
 
-在同一个 shell 中设置变量，跨调用时保留实际路径。示例使用用户级安装位置。若已知基线，把 `--base upstream/main` 等参数同时传给 scan 和 run。缺少明确指定的引用时保留该参数，勿静默回退。未指定时检查自动推断结果，必要时重新扫描。
+在同一个 shell 中设置变量，跨调用时保留实际路径。`S` 应指向本 `SKILL.md` 所在的实际绝对路径（例如通用目录 `~/.agents/skills/pr-preflight`、Antigravity 的 `~/.gemini/config/skills/pr-preflight`、Codex 的 `~/.codex/skills/pr-preflight` 或项目内 `.agents/skills/pr-preflight`）。若已知基线，把 `--base upstream/main` 等参数同时传给 scan 和 run。缺少明确指定的引用时保留该参数，勿静默回退。未指定时检查自动推断结果，必要时重新扫描。
 
 ```bash
-S="$HOME/.agents/skills/pr-preflight"
+# 将 S 替换为本 SKILL.md 所在的实际绝对路径
+S="${PR_PREFLIGHT_HOME:-$HOME/.agents/skills/pr-preflight}"
 P="$S/scripts/preflight.py"
 T="$(mktemp -d "${TMPDIR:-/tmp}/pr-plan.XXXXXXXX")" || exit 1
 python3 -I "$P" scan > "$T/scan.json"

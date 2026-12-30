@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
 """Local PR inventory + reviewed check runner. Python >=3.9. Use python3 -I."""
 import argparse
 import datetime
@@ -94,7 +96,7 @@ def inventory(ctx):
             content = f.read_text(encoding="utf-8-sig", errors="replace")
             digest.update(content.encode())
             if ci:
-                # This indexes locations only. Codex resolves YAML semantics and includes.
+                # This indexes locations only. The agent resolves YAML semantics and includes.
                 candidate("CI workflow / conditions", name, ".")
                 for i, line in enumerate(content.splitlines(), 1):
                     match = re.match(r"^\s*(?:-\s*)?(run|uses|script|before_script|after_script|include|commands)\s*:", line)
@@ -264,10 +266,14 @@ def execute(row, dest, env, log, timeout):
     if "/" in args[0] and not exe.is_absolute() and not (cwd / exe).resolve().is_relative_to(dest):
         return dict(status="SKIP", detail="executable outside snapshot")
     result = dict(log=str(log), exit=None)
+    use_pg = hasattr(os, "killpg") and hasattr(signal, "SIGKILL")
     with log.open("xb") as out:
         try:
-            p = subprocess.Popen(args, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=out,
-                                 stderr=subprocess.STDOUT, start_new_session=True)
+            popen_kwargs = dict(cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=out,
+                                stderr=subprocess.STDOUT)
+            if use_pg:
+                popen_kwargs["start_new_session"] = True
+            p = subprocess.Popen(args, **popen_kwargs)
         except OSError as e:
             return dict(status="SKIP", detail=str(e))
         try:
@@ -275,10 +281,16 @@ def execute(row, dest, env, log, timeout):
         except subprocess.TimeoutExpired:
             result.update(status="TIMEOUT", detail="limit %ds" % timeout)
         finally:
-            try:
-                os.killpg(p.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
+            if use_pg:
+                try:
+                    os.killpg(p.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            elif p.poll() is None:
+                try:
+                    p.kill()
+                except OSError:
+                    pass
             p.wait()
     result["seconds"] = round(time.monotonic() - start, 2)
     if "status" not in result:
