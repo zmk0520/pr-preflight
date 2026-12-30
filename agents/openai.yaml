@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
 interface:
   display_name: "算力下乡 · PR 预检"
   short_description: "按仓库贡献指南与 CI 逐项验证格式、构建及测试，列明未执行项"
