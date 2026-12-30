@@ -1,0 +1,4 @@
+interface:
+  display_name: "算力下乡 · PR 预检"
+  short_description: "按仓库贡献指南与 CI 逐项验证格式、构建及测试，列明未执行项"
+  default_prompt: "用 $pr-preflight 预检当前改动，按本仓库要求运行可用检查，列出失败、跳过和待 CI 项，不修改配置或推送。"
